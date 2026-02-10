@@ -4,6 +4,18 @@ import { HfInference } from '@huggingface/inference';
 const hf = new HfInference(process.env.HUGGINGFACE_API_TOKEN);
 const MODEL = 'sentence-transformers/all-MiniLM-L6-v2';
 
+// featureExtraction may return number[] or number[][] depending on model/input
+function flattenEmbedding(result: unknown): number[] {
+  if (Array.isArray(result) && result.length > 0) {
+    if (Array.isArray(result[0])) {
+      // Nested array — take the first row (sentence-transformers returns [[...]])
+      return result[0] as number[];
+    }
+    return result as number[];
+  }
+  throw new Error('Unexpected embedding format');
+}
+
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
@@ -15,7 +27,7 @@ export async function POST(request: NextRequest) {
           model: MODEL,
           inputs: body.texts[i],
         });
-        embeddings.push(result as unknown as number[]);
+        embeddings.push(flattenEmbedding(result));
       }
       return NextResponse.json({ embeddings });
     }
@@ -25,7 +37,7 @@ export async function POST(request: NextRequest) {
         model: MODEL,
         inputs: body.text,
       });
-      return NextResponse.json({ embedding: result as unknown as number[] });
+      return NextResponse.json({ embedding: flattenEmbedding(result) });
     }
 
     return NextResponse.json(

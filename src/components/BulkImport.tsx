@@ -63,7 +63,11 @@ function parseCSV(text: string): ParsedDoc[] {
 }
 
 function parseJSON(text: string): ParsedDoc[] {
-  const parsed = JSON.parse(text);
+  // Strip control characters (newlines/tabs inside string values) that break JSON.parse
+  const cleaned = text.replace(/[\x00-\x1F\x7F]/g, (ch) =>
+    ch === '\n' || ch === '\r' || ch === '\t' ? ' ' : ''
+  );
+  const parsed = JSON.parse(cleaned);
   if (!Array.isArray(parsed)) {
     throw new Error('JSON must be an array of documents');
   }
@@ -121,32 +125,59 @@ export default function BulkImport({ onImportComplete }: BulkImportProps) {
     setImportedCount(0);
 
     let successCount = 0;
+    const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
     for (let i = 0; i < preview.length; i++) {
-      try {
-        const res = await fetch('/api/documents', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            title: preview[i].title,
-            content: preview[i].content,
-            type: preview[i].type || 'text',
-            imageUrl: preview[i].imageUrl,
-          }),
-        });
+      let retries = 0;
+      const maxRetries = 2;
+      let success = false;
 
-        if (!res.ok) {
-          const data = await res.json();
-          console.error(`Failed to import "${preview[i].title}":`, data.error);
-        } else {
-          successCount++;
+      while (retries <= maxRetries && !success) {
+        try {
+          const res = await fetch('/api/documents', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              title: preview[i].title,
+              content: preview[i].content,
+              type: preview[i].type || 'text',
+              imageUrl: preview[i].imageUrl,
+            }),
+          });
+
+          if (res.status === 429 && retries < maxRetries) {
+            // Rate limited — wait with exponential backoff
+            retries++;
+            await delay(1000 * Math.pow(2, retries));
+            continue;
+          }
+
+          if (!res.ok) {
+            const data = await res.json();
+            console.error(`Failed to import "${preview[i].title}":`, data.error);
+          } else {
+            successCount++;
+            success = true;
+          }
+          break;
+        } catch (err) {
+          if (retries < maxRetries) {
+            retries++;
+            await delay(1000 * Math.pow(2, retries));
+            continue;
+          }
+          console.error(`Failed to import "${preview[i].title}":`, err);
+          break;
         }
-      } catch (err) {
-        console.error(`Failed to import "${preview[i].title}":`, err);
       }
 
       setProgress(((i + 1) / preview.length) * 100);
       setImportedCount(successCount);
+
+      // Small delay between requests to avoid rate limiting
+      if (i < preview.length - 1) {
+        await delay(300);
+      }
     }
 
     setImporting(false);

@@ -52,7 +52,10 @@ export async function POST(request: NextRequest) {
       model: EMBED_MODEL,
       inputs: content,
     });
-    const embedding = embeddingResult as unknown as number[];
+    // featureExtraction may return number[] or number[][] depending on model
+    const embedding = Array.isArray(embeddingResult) && Array.isArray(embeddingResult[0])
+      ? (embeddingResult[0] as number[])
+      : (embeddingResult as number[]);
 
     // Auto-tag via zero-shot classification
     let tags: string[] = [];

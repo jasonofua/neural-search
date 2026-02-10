@@ -55,8 +55,11 @@ AI-Powered Semantic Search with Clustering and Visual Analytics. Built with Next
 
 ### Technical Highlights
 - Client-side t-SNE implementation for real-time visualization
-- In-memory vector store with cosine similarity search
+- In-memory vector store with cosine similarity search (persists across hot-reloads via `globalThis`)
 - Server-side embedding generation with Hugging Face Inference API
+- Safe embedding type handling — normalizes both `number[]` and `number[][]` responses from HF API
+- Bulk import with retry logic and exponential backoff for rate-limit resilience
+- Robust JSON parsing that handles control characters from copy-paste
 - Responsive 3-column layout with collapsible panels
 - Dark mode UI with Tailwind CSS
 
@@ -235,13 +238,13 @@ Climate Change Impact,"Rising global temperatures are affecting ecosystems..."
 ## Performance Considerations
 
 - **In-Memory Storage**: All documents and embeddings stored in memory. For production use, consider a persistent vector database like Pinecone, Weaviate, or Qdrant.
-- **Batch Processing**: Embedding generation is sequential. For large imports, consider implementing batch processing or queue-based architecture.
+- **Batch Processing**: Embedding generation is sequential with 300ms delays between requests. Includes automatic retry with exponential backoff on rate limits (429 responses).
 - **t-SNE Computation**: Runs client-side with ~300 iterations. May be slow with 500+ documents.
 - **Clustering**: O(n*k*i) complexity. Auto-scales cluster count with document volume.
 
 ## Limitations
 
-- Documents reset on server restart (no persistence)
+- Documents persist across dev hot-reloads but reset on full server restart (no disk persistence)
 - Single-user application (no authentication)
 - API rate limits apply (Hugging Face free tier)
 - Maximum recommended: ~1000 documents for optimal performance

@@ -12,6 +12,9 @@ interface SearchInterfaceProps {
   onResultClick?: (doc: SearchDocument) => void;
   clusterId?: number;
   threshold?: number;
+  tags?: string[];
+  dateFrom?: string;
+  dateTo?: string;
 }
 
 function highlightText(text: string, query: string): React.ReactNode {
@@ -39,6 +42,9 @@ export default function SearchInterface({
   onResultClick,
   clusterId,
   threshold,
+  tags,
+  dateFrom,
+  dateTo,
 }: SearchInterfaceProps) {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<SearchResultItem[]>([]);
@@ -66,6 +72,9 @@ export default function SearchInterface({
         };
         if (clusterId !== undefined) payload.clusterId = clusterId;
         if (threshold !== undefined) payload.threshold = threshold;
+        if (tags && tags.length > 0) payload.tags = tags;
+        if (dateFrom) payload.dateFrom = dateFrom;
+        if (dateTo) payload.dateTo = dateTo;
 
         const res = await fetch('/api/search', {
           method: 'POST',
@@ -102,7 +111,7 @@ export default function SearchInterface({
         setLoading(false);
       }
     },
-    [clusterId, threshold]
+    [clusterId, threshold, tags, dateFrom, dateTo]
   );
 
   useEffect(() => {

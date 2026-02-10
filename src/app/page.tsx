@@ -190,6 +190,9 @@ export default function Home() {
                 onResultClick={handleDocumentClick}
                 clusterId={activeClusterId}
                 threshold={filters.threshold > 0 ? filters.threshold : undefined}
+                tags={filters.selectedTags.length > 0 ? filters.selectedTags : undefined}
+                dateFrom={filters.dateFrom || undefined}
+                dateTo={filters.dateTo || undefined}
               />
             </div>
 

@@ -8,7 +8,7 @@ const MODEL = 'sentence-transformers/all-MiniLM-L6-v2';
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { query, topK = 10, clusterId, threshold } = body;
+    const { query, topK = 10, clusterId, threshold, tags, dateFrom, dateTo } = body;
 
     if (!query || typeof query !== 'string') {
       return NextResponse.json(
@@ -22,12 +22,23 @@ export async function POST(request: NextRequest) {
       model: MODEL,
       inputs: query,
     });
-    const queryEmbedding = embeddingResult as unknown as number[];
+    const queryEmbedding = Array.isArray(embeddingResult) && Array.isArray(embeddingResult[0])
+      ? (embeddingResult[0] as number[])
+      : (embeddingResult as number[]);
 
     // Search with filters
-    const filters: { clusterId?: number; threshold?: number } = {};
+    const filters: {
+      clusterId?: number;
+      threshold?: number;
+      tags?: string[];
+      dateFrom?: string;
+      dateTo?: string;
+    } = {};
     if (clusterId !== undefined) filters.clusterId = clusterId;
     if (threshold !== undefined) filters.threshold = threshold;
+    if (tags && Array.isArray(tags) && tags.length > 0) filters.tags = tags;
+    if (dateFrom) filters.dateFrom = dateFrom;
+    if (dateTo) filters.dateTo = dateTo;
 
     const results = vectorStore.search(queryEmbedding, topK, filters);
 

@@ -27,7 +27,13 @@ class VectorStore {
   search(
     queryEmbedding: number[],
     topK: number,
-    filters?: { clusterId?: number; threshold?: number }
+    filters?: {
+      clusterId?: number;
+      threshold?: number;
+      tags?: string[];
+      dateFrom?: string;
+      dateTo?: string;
+    }
   ): SearchResult[] {
     const results: SearchResult[] = [];
     const docEntries = Array.from(this.documents.entries());
@@ -38,6 +44,26 @@ class VectorStore {
 
       if (filters?.clusterId !== undefined && doc.clusterId !== filters.clusterId) {
         continue;
+      }
+
+      // Tag filter: document must have at least one of the selected tags
+      if (filters?.tags && filters.tags.length > 0) {
+        const hasMatchingTag = doc.tags.some((t) => filters.tags!.includes(t));
+        if (!hasMatchingTag) continue;
+      }
+
+      // Date range filter
+      if (filters?.dateFrom || filters?.dateTo) {
+        const docDate = new Date(doc.addedAt).getTime();
+        if (filters.dateFrom) {
+          const from = new Date(filters.dateFrom).getTime();
+          if (docDate < from) continue;
+        }
+        if (filters.dateTo) {
+          // Include the entire "to" day
+          const to = new Date(filters.dateTo).getTime() + 86400000 - 1;
+          if (docDate > to) continue;
+        }
       }
 
       const score = cosineSimilarity(queryEmbedding, doc.embedding);
@@ -77,5 +103,10 @@ class VectorStore {
   }
 }
 
-const vectorStore = new VectorStore();
+// Persist across Next.js dev mode hot-reloads
+const globalForStore = globalThis as unknown as { _vectorStore: VectorStore };
+if (!globalForStore._vectorStore) {
+  globalForStore._vectorStore = new VectorStore();
+}
+const vectorStore = globalForStore._vectorStore;
 export default vectorStore;
